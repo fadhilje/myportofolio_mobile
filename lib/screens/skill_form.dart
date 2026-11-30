@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/models/skill.dart';
+import 'package:myportofolio_mobile/screens/skill_list_screen.dart';
+import 'package:myportofolio_mobile/services/local_store.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class SkillFormPage extends StatefulWidget {
   const SkillFormPage({super.key});
@@ -19,11 +22,7 @@ class _SkillFormPageState extends State<SkillFormPage> {
   static const int _maxNameLength = 255;
 
   // Sama persis dengan Skills.SKILL_CHOICE di Django (value -> label)
-  final Map<String, String> _categories = {
-    'language': 'Programming Language',
-    'tools': 'Tools',
-    'soft': 'Soft Skills',
-  };
+  final Map<String, String> _categories = Skill.categories;
 
   InputDecoration _decoration(String label, {String? hint}) {
     return InputDecoration(
@@ -34,6 +33,15 @@ class _SkillFormPageState extends State<SkillFormPage> {
   }
 
   void _showSummaryDialog() {
+    // Simpan ke penyimpanan lokal supaya muncul di halaman Lihat Skills
+    context.read<LocalStore>().addSkill(
+      Skill(
+        name: _name.trim(),
+        category: _category,
+        proficiency: _proficiency.round(),
+      ),
+    );
+
     showDialog(
       context: context,
       builder: (context) {
@@ -55,7 +63,9 @@ class _SkillFormPageState extends State<SkillFormPage> {
                 Navigator.pop(context);
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(builder: (context) => MyHomePage()),
+                  MaterialPageRoute(
+                    builder: (context) => const SkillListScreen(),
+                  ),
                 );
               },
             ),
