@@ -34,23 +34,28 @@ class ProjectDetailScreen extends StatelessWidget {
             ],
             Text(
               project.title,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            const Text('Tech Stack',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text(
+              'Tech Stack',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 4),
             Text(project.techStack),
             const SizedBox(height: 16),
-            const Text('Description',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text(
+              'Description',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 4),
             Text(project.description),
             const SizedBox(height: 16),
-            const Text('Project URL',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+            const Text(
+              'Project URL',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 4),
             SelectableText(project.projectUrl),
           ],

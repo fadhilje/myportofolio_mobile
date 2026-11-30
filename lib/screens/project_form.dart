@@ -58,9 +58,10 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
 
     try {
       // 3. Kirim ke Django
-      final created = await context
-          .read<ApiClient>()
-          .createProject(newProject, token: token);
+      final created = await context.read<ApiClient>().createProject(
+        newProject,
+        token: token,
+      );
       if (!mounted) return;
 
       // 4. 201 Created -> tampilkan AlertDialog
@@ -106,9 +107,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
         await auth.logout();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Sesi habis, silakan login ulang.'),
-          ),
+          const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -130,9 +129,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
     return InputDecoration(
       hintText: hint ?? label,
       labelText: label,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(5.0),
-      ),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(5.0)),
     );
   }
 

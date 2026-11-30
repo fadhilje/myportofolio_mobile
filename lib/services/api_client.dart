@@ -49,12 +49,12 @@ class ApiClient {
     // Call _ensureSuccess(response), decode the JSON object, and return Project.fromJson(...)
     final response = await _client.post(
       _uri('/api/v1/projects/'),
-      headers : {
-        'Accept' : 'application/json',
-        'Content-Type' : 'application/json; charset=UTF-8',
-        'Authorization' : 'Token $token',
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'Authorization': 'Token $token',
       },
-      body : jsonEncode(project.toJson()),
+      body: jsonEncode(project.toJson()),
     );
     _ensureSuccess(response);
 
@@ -68,11 +68,11 @@ class ApiClient {
     // Call _ensureSuccess(response) and return decoded['token'] as String.
     final response = await _client.post(
       _uri('/api/v1/auth/token/'),
-      headers : const {
-        'Accept' : 'application/json',
-        'Content-Type' : 'application/json; charset=UTF-8',
+      headers: const {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json; charset=UTF-8',
       },
-      body : jsonEncode({'username' : username, 'password' : password}),
+      body: jsonEncode({'username': username, 'password': password}),
     );
     _ensureSuccess(response);
 
@@ -85,10 +85,7 @@ class ApiClient {
     // and call _ensureSuccess(response).
     final response = await _client.post(
       _uri('/api/v1/auth/logout/'),
-      headers : {
-        'Accept' : 'application/json',
-        'Authorization' : 'Token $token',
-      },
+      headers: {'Accept': 'application/json', 'Authorization': 'Token $token'},
     );
     _ensureSuccess(response);
   }

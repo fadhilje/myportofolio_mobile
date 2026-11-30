@@ -4,50 +4,32 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
-  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Format, analyze, dan test pakai Very Good Workflows
   build:
-    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v1
+    uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter_package.yml@v2
     with:
-      flutter_channel: stable
-      flutter_version: "3.47.9"
-      min_coverage: 0
-      # *.g.dart di-gitignore, jadi harus di-generate dulu sebelum analyze & test
       setup: dart run build_runner build --delete-conflicting-outputs
+      coverage_excludes: "**/*.g.dart"
+      min_coverage: 0
+      timeout_minutes: 15
 
-  # Build APK release lalu upload sebagai artifact
-  build-apk:
+  build_apk:
     needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          flutter-version: "3.47.9"
           cache: true
-
       - run: flutter pub get
-
       - run: dart run build_runner build --delete-conflicting-outputs
-
-      - run: >
-          flutter build apk --release
-          --dart-define=API_BASE_URL=https://nurfadhil-kurniawan-myportofolio.pws.cs.ui.ac.id
-
+      - run: flutter build apk --release --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
       - uses: actions/upload-artifact@v4
         with:
           name: app-release-apk
