@@ -58,8 +58,7 @@ class LeftDrawer extends StatelessWidget {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) =>
-                      const ProjectListScreen(),
+                  builder: (context) => const ProjectListScreen(),
                 ),
               );
             },
@@ -83,7 +82,9 @@ class LeftDrawer extends StatelessWidget {
             leading: const Icon(Icons.post_add),
             title: const Text('Add Education'),
             // Navigasi ke halaman tambah pendidikan
-            onTap: () {
+            onTap: () async {
+              if (!await ensureLoggedIn(context)) return;
+              if (!context.mounted) return;
               Navigator.push(
                 context,
                 MaterialPageRoute(
