@@ -14,7 +14,10 @@ class MyHomePage extends StatelessWidget {
     ItemHomepage("Tambah Proyek", Icons.add_circle, Colors.blue),
     ItemHomepage("Lihat Education", Icons.school, Colors.orange),
     ItemHomepage("Tambah Education", Icons.post_add, Colors.teal),
+    ItemHomepage("Lihat Experience", Icons.work_history, Colors.indigo),
+    ItemHomepage("Tambah Experience", Icons.work, Colors.brown),
     ItemHomepage("Lihat Skills", Icons.code, Colors.pink),
+    ItemHomepage("Tambah Skill", Icons.add_task, Colors.purple),
     ItemHomepage("Logout", Icons.logout, Colors.green),
   ];
 
