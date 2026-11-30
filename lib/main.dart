@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/services/local_store.dart';
 import 'package:provider/provider.dart';
 
 void main() {
@@ -20,6 +21,7 @@ class MyApp extends StatelessWidget {
       providers: [
         Provider.value(value: apiClient),
         ChangeNotifierProvider(create: (_) => AuthState(apiClient)),
+        ChangeNotifierProvider(create: (_) => LocalStore()),
       ],
       child: MaterialApp(
         title: 'MyPortfolio',

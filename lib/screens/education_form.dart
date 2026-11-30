@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
+import 'package:myportofolio_mobile/services/local_store.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class EducationFormPage extends StatefulWidget {
   const EducationFormPage({super.key});
@@ -109,6 +112,19 @@ class _EducationFormPageState extends State<EducationFormPage> {
   }
 
   void _showSummaryDialog() {
+    // Simpan ke penyimpanan lokal supaya muncul di halaman Lihat Education
+    context.read<LocalStore>().addEducation(
+      Education(
+        institution: _institution.trim(),
+        level: _level,
+        major: _major.trim(),
+        startDate: _startDate!,
+        endDate: _isOngoing ? null : _endDate,
+        gpa: _gpa.trim(),
+        activities: _activities.trim(),
+      ),
+    );
+
     final period =
         '${_formatDate(_startDate!)} - ${_isOngoing ? "Sekarang" : _formatDate(_endDate!)}';
     final activities = _activities.trim().isEmpty ? "-" : _activities.trim();
@@ -139,7 +155,9 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 Navigator.pop(context);
                 Navigator.pushReplacement(
                   context,
-                  MaterialPageRoute(builder: (context) => MyHomePage()),
+                  MaterialPageRoute(
+                    builder: (context) => const EducationListScreen(),
+                  ),
                 );
               },
             ),
