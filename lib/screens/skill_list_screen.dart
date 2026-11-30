@@ -1,37 +1,93 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/skill.dart';
-import 'package:myportofolio_mobile/services/local_store.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
-class SkillListScreen extends StatelessWidget {
+class SkillListScreen extends StatefulWidget {
   const SkillListScreen({super.key});
 
   @override
+  State<SkillListScreen> createState() => _SkillListScreenState();
+}
+
+class _SkillListScreenState extends State<SkillListScreen> {
+  late Future<List<Skill>> _skillsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _skillsFuture = context.read<ApiClient>().getSkills();
+  }
+
+  Future<void> _reload() async {
+    final future = context.read<ApiClient>().getSkills();
+    setState(() {
+      _skillsFuture = future;
+    });
+    await future;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final skills = context.watch<LocalStore>().skills;
-
-    // Dikelompokkan per kategori, sama seperti halaman skills di Django
-    final groups = <String, List<Skill>>{
-      for (final category in Skill.categories.keys)
-        category: skills.where((s) => s.category == category).toList(),
-    }..removeWhere((_, items) => items.isEmpty);
-
     return Scaffold(
       appBar: AppBar(title: const Text('Skills')),
       drawer: const LeftDrawer(),
-      body: skills.isEmpty
-          ? const Center(
+      body: FutureBuilder<List<Skill>>(
+        future: _skillsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Belum ada data skill.\n'
-                  'Tambahkan lewat menu "Tambah Skill".',
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Gagal memuat skill: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _reload,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
-            )
-          : ListView(
+            );
+          }
+
+          final skills = snapshot.data ?? const <Skill>[];
+
+          if (skills.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: _reload,
+              child: const SingleChildScrollView(
+                physics: AlwaysScrollableScrollPhysics(),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 200),
+                  child: Center(child: Text('Belum ada data skill.')),
+                ),
+              ),
+            );
+          }
+
+          // Dikelompokkan per kategori, sama seperti halaman skills di Django
+          final groups = <String, List<Skill>>{
+            for (final category in Skill.categories.keys)
+              category: skills.where((s) => s.category == category).toList(),
+          }..removeWhere((_, items) => items.isEmpty);
+
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
               children: [
                 for (final entry in groups.entries) ...[
@@ -44,40 +100,52 @@ class SkillListScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  for (final skill in entry.value)
-                    Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    skill.name,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                Text('${skill.proficiency}%'),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            LinearProgressIndicator(
-                              value: skill.proficiency / 100,
-                              minHeight: 6,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  for (final skill in entry.value) _SkillCard(skill: skill),
                 ],
               ],
             ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SkillCard extends StatelessWidget {
+  const _SkillCard({required this.skill});
+
+  final Skill skill;
+
+  @override
+  Widget build(BuildContext context) {
+    final proficiency = skill.proficiency.clamp(0, 100);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    skill.name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Text('$proficiency%'),
+              ],
+            ),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(
+              value: proficiency / 100,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

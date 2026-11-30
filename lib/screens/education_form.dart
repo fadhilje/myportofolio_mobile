@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/education.dart';
 import 'package:myportofolio_mobile/screens/education_list_screen.dart';
-import 'package:myportofolio_mobile/services/local_store.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
@@ -27,11 +29,13 @@ class _EducationFormPageState extends State<EducationFormPage> {
   bool _isOngoing = false;
   String _gpa = "";
   String _activities = "";
+  bool _isSubmitting = false;
 
+  // Batas panjang mengikuti model Education di Django
   static const int _maxNameLength = 100;
   static const int _maxActivitiesLength = 500;
 
-  final List<String> _levels = ['SMA/SMK', 'D3', 'D4', 'S1', 'S2', 'S3'];
+  final List<String> _levels = Education.levels;
 
   @override
   void dispose() {
@@ -111,27 +115,77 @@ class _EducationFormPageState extends State<EducationFormPage> {
     );
   }
 
-  void _showSummaryDialog() {
-    // Simpan ke penyimpanan lokal supaya muncul di halaman Lihat Education
-    context.read<LocalStore>().addEducation(
-      Education(
-        institution: _institution.trim(),
-        level: _level,
-        major: _major.trim(),
-        startDate: _startDate!,
-        endDate: _isOngoing ? null : _endDate,
-        gpa: _gpa.trim(),
-        activities: _activities.trim(),
-      ),
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+
+    final auth = context.read<AuthState>();
+    final token = auth.token;
+    if (token == null) return;
+
+    final newEducation = Education(
+      institution: _institution.trim(),
+      level: _level,
+      major: _major.trim(),
+      startDate: _startDate!,
+      endDate: _isOngoing ? null : _endDate,
+      // Django menyimpan IPK dengan titik, mis. "3.75"
+      gpa: _gpa.trim().replaceAll(',', '.'),
+      activities: _activities.trim(),
     );
 
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final created = await context.read<ApiClient>().createEducation(
+        newEducation,
+        token: token,
+      );
+      if (!mounted) return;
+      _showSummaryDialog(created);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      if (e.statusCode == 401) {
+        await auth.logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan (${e.statusCode}): ${e.message}'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tidak bisa terhubung ke server: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  void _showSummaryDialog(Education created) {
+    final end = created.endDate;
     final period =
-        '${_formatDate(_startDate!)} - ${_isOngoing ? "Sekarang" : _formatDate(_endDate!)}';
-    final activities = _activities.trim().isEmpty ? "-" : _activities.trim();
+        '${_formatDate(created.startDate)} - ${end == null ? "Sekarang" : _formatDate(end)}';
+    final activities = created.activities.isEmpty ? "-" : created.activities;
 
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Data pendidikan berhasil disimpan'),
           content: SingleChildScrollView(
@@ -139,11 +193,11 @@ class _EducationFormPageState extends State<EducationFormPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('Institusi: ${_institution.trim()}'),
-                Text('Jenjang: $_level'),
-                Text('Jurusan/Program Studi: ${_major.trim()}'),
+                Text('Institusi: ${created.institution}'),
+                Text('Jenjang: ${created.level}'),
+                Text('Jurusan/Program Studi: ${created.major}'),
                 Text('Periode: $period'),
-                Text('IPK: ${_gpa.trim()}'),
+                Text('IPK: ${created.gpa}'),
                 Text('Kegiatan & Prestasi: $activities'),
               ],
             ),
@@ -152,7 +206,8 @@ class _EducationFormPageState extends State<EducationFormPage> {
             TextButton(
               child: const Text('OK'),
               onPressed: () {
-                Navigator.pop(context);
+                Navigator.pop(dialogContext);
+                // Ke daftar education supaya entri baru langsung kelihatan
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
@@ -349,12 +404,17 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    _showSummaryDialog();
-                  }
-                },
-                child: const Text("Simpan"),
+                onPressed: _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text("Simpan"),
               ),
             ],
           ),

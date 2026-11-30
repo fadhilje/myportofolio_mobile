@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/skill.dart';
 import 'package:myportofolio_mobile/screens/skill_list_screen.dart';
-import 'package:myportofolio_mobile/services/local_store.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +20,7 @@ class _SkillFormPageState extends State<SkillFormPage> {
   String _name = "";
   double _proficiency = 50; // default proficiency di model Django
   String _category = "language";
+  bool _isSubmitting = false;
 
   static const int _maxNameLength = 255;
 
@@ -32,35 +35,84 @@ class _SkillFormPageState extends State<SkillFormPage> {
     );
   }
 
-  void _showSummaryDialog() {
-    // Simpan ke penyimpanan lokal supaya muncul di halaman Lihat Skills
-    context.read<LocalStore>().addSkill(
-      Skill(
-        name: _name.trim(),
-        category: _category,
-        proficiency: _proficiency.round(),
-      ),
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+
+    final auth = context.read<AuthState>();
+    final token = auth.token;
+    if (token == null) return;
+
+    final newSkill = Skill(
+      name: _name.trim(),
+      category: _category,
+      proficiency: _proficiency.round(),
     );
 
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    try {
+      final created = await context.read<ApiClient>().createSkill(
+        newSkill,
+        token: token,
+      );
+      if (!mounted) return;
+      _showSummaryDialog(created);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+
+      if (e.statusCode == 401) {
+        await auth.logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menyimpan (${e.statusCode}): ${e.message}'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Tidak bisa terhubung ke server: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
+  }
+
+  void _showSummaryDialog(Skill created) {
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Skill berhasil disimpan'),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Nama Skill: ${_name.trim()}'),
-              Text('Kategori: ${_categories[_category]}'),
-              Text('Proficiency: ${_proficiency.round()}%'),
+              Text('Nama Skill: ${created.name}'),
+              Text('Kategori: ${created.categoryLabel}'),
+              Text('Proficiency: ${created.proficiency}%'),
             ],
           ),
           actions: [
             TextButton(
               child: const Text('OK'),
               onPressed: () {
-                Navigator.pop(context);
+                Navigator.pop(dialogContext);
+                // Ke daftar skill supaya entri baru langsung kelihatan
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
@@ -157,12 +209,17 @@ class _SkillFormPageState extends State<SkillFormPage> {
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                 ),
-                onPressed: () {
-                  if (_formKey.currentState!.validate()) {
-                    _showSummaryDialog();
-                  }
-                },
-                child: const Text("Save"),
+                onPressed: _isSubmitting ? null : _submit,
+                child: _isSubmitting
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text("Save"),
               ),
             ],
           ),

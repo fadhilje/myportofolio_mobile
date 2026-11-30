@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/education.dart';
-import 'package:myportofolio_mobile/services/local_store.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
-class EducationListScreen extends StatelessWidget {
+class EducationListScreen extends StatefulWidget {
   const EducationListScreen({super.key});
 
   static String formatDate(DateTime date) {
@@ -20,24 +20,80 @@ class EducationListScreen extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final educations = context.watch<LocalStore>().educations;
+  State<EducationListScreen> createState() => _EducationListScreenState();
+}
 
+class _EducationListScreenState extends State<EducationListScreen> {
+  late Future<List<Education>> _educationsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _educationsFuture = context.read<ApiClient>().getEducations();
+  }
+
+  Future<void> _reload() async {
+    final future = context.read<ApiClient>().getEducations();
+    setState(() {
+      _educationsFuture = future;
+    });
+    await future;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Education')),
       drawer: const LeftDrawer(),
-      body: educations.isEmpty
-          ? const Center(
+      body: FutureBuilder<List<Education>>(
+        future: _educationsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          if (snapshot.hasError) {
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Belum ada data pendidikan.\n'
-                  'Tambahkan lewat menu "Tambah Education".',
-                  textAlign: TextAlign.center,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Gagal memuat education: ${snapshot.error}',
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _reload,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Retry'),
+                    ),
+                  ],
                 ),
               ),
-            )
-          : ListView.builder(
+            );
+          }
+
+          final educations = snapshot.data ?? const <Education>[];
+
+          if (educations.isEmpty) {
+            return RefreshIndicator(
+              onRefresh: _reload,
+              child: const SingleChildScrollView(
+                physics: AlwaysScrollableScrollPhysics(),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 200),
+                  child: Center(child: Text('Belum ada data pendidikan.')),
+                ),
+              ),
+            );
+          }
+
+          return RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(12),
               itemCount: educations.length,
               itemBuilder: (context, index) {
@@ -57,7 +113,7 @@ class EducationListScreen extends StatelessWidget {
                         const SizedBox(height: 4),
                         Text('${education.level} · ${education.major}'),
                         const SizedBox(height: 4),
-                        Text(period(education)),
+                        Text(EducationListScreen.period(education)),
                       ],
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -74,6 +130,9 @@ class EducationListScreen extends StatelessWidget {
                 );
               },
             ),
+          );
+        },
+      ),
     );
   }
 }
