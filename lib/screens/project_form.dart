@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/project.dart';
-import 'package:myportofolio_mobile/screens/menu.dart';
+import 'package:myportofolio_mobile/screens/project_list_screen.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
@@ -23,6 +23,11 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
   String _projectUrl = "";
   String _projectImageUrl = "";
   bool _isSubmitting = false;
+
+  // Batas panjang mengikuti model Project di Django
+  static const int _maxTitleLength = 255;
+  static const int _maxTechStackLength = 255;
+  static const int _maxImageUrlLength = 500;
 
   // Cek format URL: harus http/https dan punya host
   bool _isValidUrl(String value) {
@@ -75,12 +80,13 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('Title: ${created.title}'),
-                  Text('Description: ${created.description}'),
-                  Text('Tech Stack: ${created.techStack}'),
-                  Text('Project URL: ${created.projectUrl}'),
+                  Text('Nama Proyek: ${created.title}'),
+                  Text('Deskripsi: ${created.description}'),
+                  Text('Teknologi: ${created.techStack}'),
+                  if (created.projectUrl.isNotEmpty)
+                    Text('URL Proyek: ${created.projectUrl}'),
                   if (created.projectImageUrl.isNotEmpty)
-                    Text('Image URL: ${created.projectImageUrl}'),
+                    Text('URL Gambar: ${created.projectImageUrl}'),
                 ],
               ),
             ),
@@ -89,9 +95,12 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                 child: const Text('OK'),
                 onPressed: () {
                   Navigator.pop(dialogContext);
+                  // Ke daftar proyek supaya entri baru langsung kelihatan
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (context) => MyHomePage()),
+                    MaterialPageRoute(
+                      builder: (context) => const ProjectListScreen(),
+                    ),
                   );
                 },
               ),
@@ -152,11 +161,18 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
-                  decoration: _decoration("Title"),
+                  maxLength: _maxTitleLength,
+                  decoration: _decoration(
+                    "Nama Proyek",
+                    hint: "Portfolio Website",
+                  ),
                   onChanged: (value) => _title = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return "Title tidak boleh kosong!";
+                      return "Nama proyek tidak boleh kosong!";
+                    }
+                    if (value.trim().length > _maxTitleLength) {
+                      return "Nama proyek maksimal $_maxTitleLength karakter!";
                     }
                     return null;
                   },
@@ -167,12 +183,15 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
-                  maxLines: 5,
-                  decoration: _decoration("Description"),
+                  maxLines: 3,
+                  decoration: _decoration(
+                    "Deskripsi Proyek",
+                    hint: "Ceritakan Proyekmu",
+                  ),
                   onChanged: (value) => _description = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return "Description tidak boleh kosong!";
+                      return "Deskripsi proyek tidak boleh kosong!";
                     }
                     return null;
                   },
@@ -183,34 +202,36 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
+                  maxLength: _maxTechStackLength,
                   decoration: _decoration(
-                    "Tech Stack",
-                    hint: "Contoh: Flutter, Django, PostgreSQL",
+                    "Teknologi yang Digunakan",
+                    hint: "Django, Python, HTML, CSS",
                   ),
                   onChanged: (value) => _techStack = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return "Tech stack tidak boleh kosong!";
+                      return "Teknologi tidak boleh kosong!";
+                    }
+                    if (value.trim().length > _maxTechStackLength) {
+                      return "Teknologi maksimal $_maxTechStackLength karakter!";
                     }
                     return null;
                   },
                 ),
               ),
 
-              // === Project URL ===
+              // === Project URL (opsional, blank=True di Django) ===
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
                   keyboardType: TextInputType.url,
                   decoration: _decoration(
-                    "Project URL",
+                    "URL Proyek (opsional)",
                     hint: "https://github.com/username/repo",
                   ),
                   onChanged: (value) => _projectUrl = value,
                   validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return "Project URL tidak boleh kosong!";
-                    }
+                    if (value == null || value.trim().isEmpty) return null;
                     if (!_isValidUrl(value)) {
                       return "Format URL tidak valid (harus diawali http:// atau https://)";
                     }
@@ -219,19 +240,22 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                 ),
               ),
 
-              // === Project Image URL (Optional) ===
+              // === Project Image URL (opsional, max 500 di Django) ===
               Padding(
                 padding: const EdgeInsets.all(8.0),
                 child: TextFormField(
                   keyboardType: TextInputType.url,
+                  maxLength: _maxImageUrlLength,
                   decoration: _decoration(
-                    "Project Image URL (Optional)",
-                    hint: "https://example.com/image.png",
+                    "URL Gambar Proyek (opsional)",
+                    hint: "https://drive.google.com/thumbnail?id=...&sz=w1000",
                   ),
                   onChanged: (value) => _projectImageUrl = value,
                   validator: (value) {
-                    // Boleh kosong, tapi kalau diisi harus URL valid
                     if (value == null || value.trim().isEmpty) return null;
+                    if (value.trim().length > _maxImageUrlLength) {
+                      return "URL gambar maksimal $_maxImageUrlLength karakter!";
+                    }
                     if (!_isValidUrl(value)) {
                       return "Format URL tidak valid";
                     }

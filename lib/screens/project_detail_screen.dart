@@ -57,7 +57,10 @@ class ProjectDetailScreen extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 4),
-            SelectableText(project.projectUrl),
+            // URL proyek opsional di Django, jadi bisa kosong
+            SelectableText(
+              project.projectUrl.isEmpty ? '-' : project.projectUrl,
+            ),
           ],
         ),
       ),
