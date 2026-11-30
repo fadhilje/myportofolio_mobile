@@ -1,10 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
+import 'package:myportofolio_mobile/screens/experience_form.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 
-class ExperienceDetailScreen extends StatelessWidget {
+class ExperienceDetailScreen extends StatefulWidget {
   const ExperienceDetailScreen({super.key, required this.experience});
 
   final Experience experience;
+
+  @override
+  State<ExperienceDetailScreen> createState() => _ExperienceDetailScreenState();
+}
+
+class _ExperienceDetailScreenState extends State<ExperienceDetailScreen> {
+  late Experience experience = widget.experience;
+
+  Future<void> _edit() async {
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+    final updated = await Navigator.push<Experience>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ExperienceFormPage(experience: experience),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => experience = updated);
+    }
+  }
 
   String _formatDateTime(DateTime value) {
     final local = value.toLocal();
@@ -37,7 +60,16 @@ class ExperienceDetailScreen extends StatelessWidget {
     final ended = experience.endedAt;
 
     return Scaffold(
-      appBar: AppBar(title: Text(experience.title)),
+      appBar: AppBar(
+        title: Text(experience.title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit',
+            onPressed: _edit,
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

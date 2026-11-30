@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
@@ -117,14 +119,16 @@ class _EducationListScreenState extends State<EducationListScreen> {
                       ],
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
+                    onTap: () async {
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) =>
                               EducationDetailScreen(education: education),
                         ),
                       );
+                      // Muat ulang, siapa tahu datanya diedit di detail
+                      if (mounted) _reload();
                     },
                   ),
                 );
@@ -137,10 +141,31 @@ class _EducationListScreenState extends State<EducationListScreen> {
   }
 }
 
-class EducationDetailScreen extends StatelessWidget {
+class EducationDetailScreen extends StatefulWidget {
   const EducationDetailScreen({super.key, required this.education});
 
   final Education education;
+
+  @override
+  State<EducationDetailScreen> createState() => _EducationDetailScreenState();
+}
+
+class _EducationDetailScreenState extends State<EducationDetailScreen> {
+  late Education education = widget.education;
+
+  Future<void> _edit() async {
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+    final updated = await Navigator.push<Education>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EducationFormPage(education: education),
+      ),
+    );
+    if (updated != null && mounted) {
+      setState(() => education = updated);
+    }
+  }
 
   Widget _section(String label, String value) {
     return Padding(
@@ -160,7 +185,16 @@ class EducationDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final activities = education.activities.trim();
     return Scaffold(
-      appBar: AppBar(title: Text(education.institution)),
+      appBar: AppBar(
+        title: Text(education.institution),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit',
+            onPressed: _edit,
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

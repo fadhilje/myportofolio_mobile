@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/skill.dart';
+import 'package:myportofolio_mobile/screens/skill_form.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
@@ -26,6 +28,16 @@ class _SkillListScreenState extends State<SkillListScreen> {
       _skillsFuture = future;
     });
     await future;
+  }
+
+  Future<void> _edit(Skill skill) async {
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+    final updated = await Navigator.push<Skill>(
+      context,
+      MaterialPageRoute(builder: (context) => SkillFormPage(skill: skill)),
+    );
+    if (updated != null && mounted) _reload();
   }
 
   @override
@@ -100,7 +112,8 @@ class _SkillListScreenState extends State<SkillListScreen> {
                       ),
                     ),
                   ),
-                  for (final skill in entry.value) _SkillCard(skill: skill),
+                  for (final skill in entry.value)
+                    _SkillCard(skill: skill, onEdit: () => _edit(skill)),
                 ],
               ],
             ),
@@ -112,9 +125,10 @@ class _SkillListScreenState extends State<SkillListScreen> {
 }
 
 class _SkillCard extends StatelessWidget {
-  const _SkillCard({required this.skill});
+  const _SkillCard({required this.skill, required this.onEdit});
 
   final Skill skill;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -135,6 +149,12 @@ class _SkillCard extends StatelessWidget {
                   ),
                 ),
                 Text('$proficiency%'),
+                IconButton(
+                  icon: const Icon(Icons.edit, size: 20),
+                  tooltip: 'Edit',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onEdit,
+                ),
               ],
             ),
             const SizedBox(height: 8),

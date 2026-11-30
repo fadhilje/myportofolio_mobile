@@ -1,15 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/project.dart';
+import 'package:myportofolio_mobile/screens/project_form.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 
-class ProjectDetailScreen extends StatelessWidget {
+class ProjectDetailScreen extends StatefulWidget {
   const ProjectDetailScreen({super.key, required this.project});
 
   final Project project;
 
   @override
+  State<ProjectDetailScreen> createState() => _ProjectDetailScreenState();
+}
+
+class _ProjectDetailScreenState extends State<ProjectDetailScreen> {
+  late Project project = widget.project;
+
+  Future<void> _edit() async {
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+    final updated = await Navigator.push<Project>(
+      context,
+      MaterialPageRoute(builder: (context) => ProjectFormPage(project: project)),
+    );
+    if (updated != null && mounted) {
+      setState(() => project = updated);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(project.title)),
+      appBar: AppBar(
+        title: Text(project.title),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.edit),
+            tooltip: 'Edit',
+            onPressed: _edit,
+          ),
+        ],
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(

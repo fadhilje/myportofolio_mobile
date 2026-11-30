@@ -158,6 +158,57 @@ class ApiClient {
     return Education.fromJson(decoded);
   }
 
+  // PUT ke endpoint detail; Django hanya mengizinkan superuser (dan grup Editor).
+  Future<Map<String, dynamic>> _put(
+    String path,
+    Map<String, dynamic> body, {
+    required String token,
+  }) async {
+    final response = await _client.put(
+      _uri(path),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json; charset=UTF-8',
+        'Authorization': 'Token $token',
+      },
+      body: jsonEncode(body),
+    );
+    _ensureSuccess(response);
+    return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<Project> updateProject(
+    String id,
+    Project project, {
+    required String token,
+  }) async => Project.fromJson(
+    await _put('/api/v1/projects/$id/', project.toJson(), token: token),
+  );
+
+  Future<Experience> updateExperience(
+    String id,
+    Experience experience, {
+    required String token,
+  }) async => Experience.fromJson(
+    await _put('/api/v1/experience/$id/', experience.toJson(), token: token),
+  );
+
+  Future<Skill> updateSkill(
+    String id,
+    Skill skill, {
+    required String token,
+  }) async => Skill.fromJson(
+    await _put('/api/v1/skills/$id/', skill.toJson(), token: token),
+  );
+
+  Future<Education> updateEducation(
+    String id,
+    Education education, {
+    required String token,
+  }) async => Education.fromJson(
+    await _put('/api/v1/education/$id/', education.toJson(), token: token),
+  );
+
   Future<String> obtainToken(String username, String password) async {
     // TODO: Send HTTP POST to /api/v1/auth/token/ with JSON body
     // {'username': username, 'password': password}.

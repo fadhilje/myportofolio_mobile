@@ -8,7 +8,10 @@ import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
 class ProjectFormPage extends StatefulWidget {
-  const ProjectFormPage({super.key});
+  const ProjectFormPage({super.key, this.project});
+
+  /// Kalau diisi, form berjalan dalam mode edit (PUT) untuk proyek ini.
+  final Project? project;
 
   @override
   State<ProjectFormPage> createState() => _ProjectFormPageState();
@@ -23,6 +26,21 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
   String _projectUrl = "";
   String _projectImageUrl = "";
   bool _isSubmitting = false;
+
+  bool get _isEdit => widget.project != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final project = widget.project;
+    if (project != null) {
+      _title = project.title;
+      _description = project.description;
+      _techStack = project.techStack;
+      _projectUrl = project.projectUrl;
+      _projectImageUrl = project.projectImageUrl;
+    }
+  }
 
   // Batas panjang mengikuti model Project di Django
   static const int _maxTitleLength = 255;
@@ -62,8 +80,24 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
     });
 
     try {
+      final api = context.read<ApiClient>();
+      final editing = widget.project;
+      if (editing != null) {
+        final updated = await api.updateProject(
+          editing.id!,
+          newProject,
+          token: token,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Proyek berhasil diperbarui.')),
+        );
+        Navigator.pop(context, updated);
+        return;
+      }
+
       // 3. Kirim ke Django
-      final created = await context.read<ApiClient>().createProject(
+      final created = await api.createProject(
         newProject,
         token: token,
       );
@@ -118,6 +152,12 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
         );
+      } else if (e.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hanya superuser yang bisa mengubah data ini.'),
+          ),
+        );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -146,11 +186,14 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Center(child: Text('Add Project Form')),
+        title: Center(
+          child: Text(_isEdit ? 'Edit Project' : 'Add Project Form'),
+        ),
         backgroundColor: Colors.indigo,
         foregroundColor: Colors.white,
       ),
-      drawer: const LeftDrawer(),
+      // Mode edit pakai tombol back, bukan drawer
+      drawer: _isEdit ? null : const LeftDrawer(),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -166,6 +209,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     "Nama Proyek",
                     hint: "Portfolio Website",
                   ),
+                  initialValue: _title,
                   onChanged: (value) => _title = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -188,6 +232,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     "Deskripsi Proyek",
                     hint: "Ceritakan Proyekmu",
                   ),
+                  initialValue: _description,
                   onChanged: (value) => _description = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -207,6 +252,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     "Teknologi yang Digunakan",
                     hint: "Django, Python, HTML, CSS",
                   ),
+                  initialValue: _techStack,
                   onChanged: (value) => _techStack = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
@@ -229,6 +275,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     "URL Proyek (opsional)",
                     hint: "https://github.com/username/repo",
                   ),
+                  initialValue: _projectUrl,
                   onChanged: (value) => _projectUrl = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) return null;
@@ -250,6 +297,7 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
                     "URL Gambar Proyek (opsional)",
                     hint: "https://drive.google.com/thumbnail?id=...&sz=w1000",
                   ),
+                  initialValue: _projectImageUrl,
                   onChanged: (value) => _projectImageUrl = value,
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) return null;

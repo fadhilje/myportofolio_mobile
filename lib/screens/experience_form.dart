@@ -8,7 +8,10 @@ import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
 class ExperienceFormPage extends StatefulWidget {
-  const ExperienceFormPage({super.key});
+  const ExperienceFormPage({super.key, this.experience});
+
+  /// Kalau diisi, form berjalan dalam mode edit (PUT) untuk experience ini.
+  final Experience? experience;
 
   @override
   State<ExperienceFormPage> createState() => _ExperienceFormPageState();
@@ -28,6 +31,27 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   // Batas panjang mengikuti model Experience di Django
   static const int _maxTitleLength = 255;
   static const int _maxThumbnailLength = 200; // default max_length URLField
+
+  bool get _isEdit => widget.experience != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final experience = widget.experience;
+    if (experience != null) {
+      _title = experience.title;
+      _description = experience.description;
+      _category = Experience.categories.containsKey(experience.category)
+          ? experience.category
+          : _category;
+      _thumbnail = experience.thumbnail ?? '';
+      final ended = experience.endedAt?.toLocal();
+      if (ended != null) {
+        _endedAt = ended;
+        _endedAtController.text = _formatDateTime(ended);
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -111,7 +135,23 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     });
 
     try {
-      final created = await context.read<ApiClient>().createExperience(
+      final api = context.read<ApiClient>();
+      final editing = widget.experience;
+      if (editing != null) {
+        final updated = await api.updateExperience(
+          editing.id!,
+          newExperience,
+          token: token,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Experience berhasil diperbarui.')),
+        );
+        Navigator.pop(context, updated);
+        return;
+      }
+
+      final created = await api.createExperience(
         newExperience,
         token: token,
       );
@@ -168,6 +208,12 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
         );
+      } else if (e.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hanya superuser yang bisa mengubah data ini.'),
+          ),
+        );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -202,14 +248,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Tambah Experience',
+        title: Text(
+          _isEdit ? 'Edit Experience' : 'Tambah Experience',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: Theme.of(context).colorScheme.primary,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      drawer: const LeftDrawer(),
+      drawer: _isEdit ? null : const LeftDrawer(),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -221,6 +267,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
               TextFormField(
                 maxLength: _maxTitleLength,
                 decoration: _decoration("Judul", hint: "Mentor - DDP0 2026"),
+                initialValue: _title,
                 onChanged: (value) => _title = value,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -241,6 +288,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                   "Deskripsi",
                   hint: "Ceritakan pengalamanmu",
                 ),
+                initialValue: _description,
                 onChanged: (value) => _description = value,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -275,6 +323,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
                   "URL Thumbnail (opsional)",
                   hint: "https://...",
                 ),
+                initialValue: _thumbnail,
                 onChanged: (value) => _thumbnail = value,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) return null;

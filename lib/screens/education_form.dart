@@ -8,7 +8,10 @@ import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
 class EducationFormPage extends StatefulWidget {
-  const EducationFormPage({super.key});
+  const EducationFormPage({super.key, this.education});
+
+  /// Kalau diisi, form berjalan dalam mode edit (PUT) untuk data ini.
+  final Education? education;
 
   @override
   State<EducationFormPage> createState() => _EducationFormPageState();
@@ -36,6 +39,28 @@ class _EducationFormPageState extends State<EducationFormPage> {
   static const int _maxActivitiesLength = 500;
 
   final List<String> _levels = Education.levels;
+
+  bool get _isEdit => widget.education != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final education = widget.education;
+    if (education != null) {
+      _institution = education.institution;
+      _level = _levels.contains(education.level) ? education.level : _level;
+      _major = education.major;
+      _startDate = education.startDate;
+      _startDateController.text = _formatDate(education.startDate);
+      _endDate = education.endDate;
+      _isOngoing = education.endDate == null;
+      if (education.endDate != null) {
+        _endDateController.text = _formatDate(education.endDate!);
+      }
+      _gpa = education.gpa;
+      _activities = education.activities;
+    }
+  }
 
   @override
   void dispose() {
@@ -141,7 +166,23 @@ class _EducationFormPageState extends State<EducationFormPage> {
     });
 
     try {
-      final created = await context.read<ApiClient>().createEducation(
+      final api = context.read<ApiClient>();
+      final editing = widget.education;
+      if (editing != null) {
+        final updated = await api.updateEducation(
+          editing.id!,
+          newEducation,
+          token: token,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Data pendidikan berhasil diperbarui.')),
+        );
+        Navigator.pop(context, updated);
+        return;
+      }
+
+      final created = await api.createEducation(
         newEducation,
         token: token,
       );
@@ -155,6 +196,12 @@ class _EducationFormPageState extends State<EducationFormPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
+        );
+      } else if (e.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hanya superuser yang bisa mengubah data ini.'),
+          ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -226,14 +273,14 @@ class _EducationFormPageState extends State<EducationFormPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Tambah Pendidikan',
+        title: Text(
+          _isEdit ? 'Edit Pendidikan' : 'Tambah Pendidikan',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         backgroundColor: Theme.of(context).colorScheme.primary,
         iconTheme: const IconThemeData(color: Colors.white),
       ),
-      drawer: const LeftDrawer(),
+      drawer: _isEdit ? null : const LeftDrawer(),
       body: Form(
         key: _formKey,
         // SingleChildScrollView agar semua input dan tombol Simpan tetap bisa
@@ -249,6 +296,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   "Nama Institusi",
                   hint: "Contoh: Universitas Indonesia",
                 ),
+                initialValue: _institution,
                 onChanged: (String value) {
                   setState(() {
                     _institution = value;
@@ -283,6 +331,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   "Jurusan/Program Studi",
                   hint: "Contoh: Ilmu Komputer",
                 ),
+                initialValue: _major,
                 onChanged: (String value) {
                   setState(() {
                     _major = value;
@@ -362,6 +411,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   "IPK",
                   hint: 'Contoh: 3.75, atau "-" jika tidak dicantumkan',
                 ),
+                initialValue: _gpa,
                 onChanged: (String value) {
                   setState(() {
                     _gpa = value;
@@ -381,6 +431,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                       "Contoh: Juara 1 Lomba Competitive Programming, "
                       "Ketua BEM, Asisten Dosen",
                 ),
+                initialValue: _activities,
                 onChanged: (String value) {
                   setState(() {
                     _activities = value;

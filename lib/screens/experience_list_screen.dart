@@ -119,14 +119,16 @@ class _ExperienceListScreenState extends State<ExperienceListScreen> {
                       ],
                     ),
                     trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
+                    onTap: () async {
+                      await Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) =>
                               ExperienceDetailScreen(experience: experience),
                         ),
                       );
+                      // Muat ulang, siapa tahu datanya diedit di detail
+                      if (mounted) _reload();
                     },
                   ),
                 );

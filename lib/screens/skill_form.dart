@@ -8,7 +8,10 @@ import 'package:myportofolio_mobile/widgets/left_drawer.dart';
 import 'package:provider/provider.dart';
 
 class SkillFormPage extends StatefulWidget {
-  const SkillFormPage({super.key});
+  const SkillFormPage({super.key, this.skill});
+
+  /// Kalau diisi, form berjalan dalam mode edit (PUT) untuk skill ini.
+  final Skill? skill;
 
   @override
   State<SkillFormPage> createState() => _SkillFormPageState();
@@ -26,6 +29,21 @@ class _SkillFormPageState extends State<SkillFormPage> {
 
   // Sama persis dengan Skills.SKILL_CHOICE di Django (value -> label)
   final Map<String, String> _categories = Skill.categories;
+
+  bool get _isEdit => widget.skill != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final skill = widget.skill;
+    if (skill != null) {
+      _name = skill.name;
+      _proficiency = skill.proficiency.clamp(0, 100).toDouble();
+      _category = _categories.containsKey(skill.category)
+          ? skill.category
+          : _category;
+    }
+  }
 
   InputDecoration _decoration(String label, {String? hint}) {
     return InputDecoration(
@@ -56,7 +74,23 @@ class _SkillFormPageState extends State<SkillFormPage> {
     });
 
     try {
-      final created = await context.read<ApiClient>().createSkill(
+      final api = context.read<ApiClient>();
+      final editing = widget.skill;
+      if (editing != null) {
+        final updated = await api.updateSkill(
+          editing.id!,
+          newSkill,
+          token: token,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Skill berhasil diperbarui.')),
+        );
+        Navigator.pop(context, updated);
+        return;
+      }
+
+      final created = await api.createSkill(
         newSkill,
         token: token,
       );
@@ -70,6 +104,12 @@ class _SkillFormPageState extends State<SkillFormPage> {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Sesi habis, silakan login ulang.')),
+        );
+      } else if (e.statusCode == 403) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Hanya superuser yang bisa mengubah data ini.'),
+          ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -131,14 +171,14 @@ class _SkillFormPageState extends State<SkillFormPage> {
   Widget build(BuildContext context){
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Tambah Skill',
+        title: Text(
+          _isEdit ? 'Edit Skill' : 'Tambah Skill',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           backgroundColor: Theme.of(context).colorScheme.primary,
           iconTheme: const IconThemeData(color: Colors.white),
       ),
-      drawer: const LeftDrawer(),
+      drawer: _isEdit ? null : const LeftDrawer(),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
@@ -152,6 +192,7 @@ class _SkillFormPageState extends State<SkillFormPage> {
                   "Nama Skill",
                   hint: "Contoh: Flutter, Python, Public Speaking",
                 ),
+                initialValue: _name,
                 onChanged: (String value){
                   setState(() {
                     _name = value;
